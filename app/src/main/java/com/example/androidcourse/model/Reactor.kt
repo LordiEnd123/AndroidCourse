@@ -1,10 +1,4 @@
-package com.example.androidcourse
-
-sealed interface WeatherUiState {
-    data object Loading : WeatherUiState
-    data class Content(val weather: StationWeather) : WeatherUiState
-    data class Error(val message: String, val canRetry: Boolean) : WeatherUiState
-}
+package com.example.androidcourse.model
 
 data class Reactor(
     val id: Int,
@@ -35,11 +29,11 @@ data class Reactor(
             fuel = (fuel - 20).coerceAtLeast(0),
             temperature = newTemperature,
             hull = (hull - damage).coerceAtLeast(0),
-            totalEnergy = totalEnergy + 50
+            totalEnergy = totalEnergy + ENERGY_PER_GENERATION
         )
     }
 
-    fun coolDown(coolingPower: Int = 35): Reactor {
+    fun coolDown(coolingPower: Int = DEFAULT_COOLING_POWER): Reactor {
         if (!canCoolDown) return this
         return copy(temperature = (temperature - coolingPower).coerceAtLeast(20))
     }
@@ -55,14 +49,21 @@ data class Reactor(
     }
 
     fun reset(): Reactor = Reactor(id = id, name = name)
+
+    companion object {
+        const val ENERGY_PER_GENERATION = 50
+        const val DEFAULT_COOLING_POWER = 35
+    }
 }
 
-data class ReactorNetworkUiState(
-    val reactors: List<Reactor> = emptyList(),
-    val totalEnergy: Int = 0,
-    val weatherState: WeatherUiState = WeatherUiState.Loading
+data class StationWeather(
+    val temperatureC: Double,
+    val windSpeedKmh: Double
 ) {
-    val activeCount: Int get() = reactors.count { it.canGenerate }
-    val currentCoolingPower: Int
-        get() = (weatherState as? WeatherUiState.Content)?.weather?.coolingPower ?: 35
+    val coolingPower: Int
+        get() = when {
+            temperatureC <= 0.0 -> 45
+            temperatureC >= 25.0 -> 25
+            else -> Reactor.DEFAULT_COOLING_POWER
+        }
 }

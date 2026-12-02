@@ -1,4 +1,4 @@
-package com.example.androidcourse
+package com.example.androidcourse.data
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -24,15 +24,3 @@ data class CurrentWeatherDto(
     @SerialName("temperature_2m") val temperatureC: Double,
     @SerialName("wind_speed_10m") val windSpeedKmh: Double
 )
-
-data class StationWeather(
-    val temperatureC: Double,
-    val windSpeedKmh: Double
-) {
-    val coolingPower: Int
-        get() = when {
-            temperatureC <= 0.0 -> 45
-            temperatureC >= 25.0 -> 25
-            else -> 35
-        }
-}

@@ -1,6 +1,12 @@
 package com.example.androidcourse
 
 import android.app.Application
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.androidcourse.data.ReactorRepository
+import com.example.androidcourse.data.WeatherApi
+import com.example.androidcourse.ui.ReactorViewModel
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -23,7 +29,15 @@ class ReactorApplication : Application() {
         .build()
         .create(WeatherApi::class.java)
 
-    val repository: ReactorRepository by lazy {
+    private val repository: ReactorRepository by lazy {
         ReactorRepository(weatherApi)
+    }
+
+    val reactorViewModelFactory: ViewModelProvider.Factory by lazy {
+        viewModelFactory {
+            initializer {
+                ReactorViewModel(repository)
+            }
+        }
     }
 }

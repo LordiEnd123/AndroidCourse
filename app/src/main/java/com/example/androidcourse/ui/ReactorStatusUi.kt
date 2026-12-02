@@ -1,6 +1,7 @@
-package com.example.androidcourse
+package com.example.androidcourse.ui
 
 import androidx.compose.ui.graphics.Color
+import com.example.androidcourse.model.Reactor
 
 fun statusText(r: Reactor): String {
     if (r.isBroken) return "Авария: Разрушен"

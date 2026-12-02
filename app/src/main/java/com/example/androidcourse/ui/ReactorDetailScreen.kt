@@ -1,4 +1,4 @@
-package com.example.androidcourse
+package com.example.androidcourse.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +29,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.androidcourse.R
+import com.example.androidcourse.model.Reactor
 
 @Composable
 fun ReactorDetailScreen(
@@ -40,15 +42,15 @@ fun ReactorDetailScreen(
     onRepair: () -> Unit,
     onReset: () -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier)
-{
+    modifier: Modifier = Modifier
+) {
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally)
-    {
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
         OutlinedButton(onClick = onBack, modifier = Modifier.align(Alignment.Start)) {
             Text("← К списку")
         }
@@ -56,14 +58,14 @@ fun ReactorDetailScreen(
 
         Card(
             colors = CardDefaults.cardColors(containerColor = cardBg(state)),
-            modifier = Modifier.fillMaxWidth())
-        {
+            modifier = Modifier.fillMaxWidth()
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally)
-            {
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
                 Image(
                     painter = painterResource(id = R.drawable.generator_img),
                     contentDescription = state.name,
@@ -74,14 +76,16 @@ fun ReactorDetailScreen(
                         ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
                     } else {
                         null
-                    })
+                    }
+                )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(text = state.name, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Text(
                     text = statusText(state),
                     fontWeight = FontWeight.Medium,
                     color = statusColor(state),
-                    textAlign = TextAlign.Center)
+                    textAlign = TextAlign.Center
+                )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(text = "Выработано: ${state.totalEnergy} МВт·ч", fontSize = 15.sp)
             }
@@ -91,19 +95,28 @@ fun ReactorDetailScreen(
         Text(text = "Корпус: ${state.hull} / ${state.maxHull}%")
         LinearProgressIndicator(
             progress = { state.hull.toFloat() / state.maxHull },
-            modifier = Modifier.fillMaxWidth().height(10.dp))
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(10.dp)
+        )
 
         Spacer(modifier = Modifier.height(10.dp))
         Text(text = "Топливо: ${state.fuel} / ${state.maxFuel} ед.")
         LinearProgressIndicator(
             progress = { state.fuel.toFloat() / state.maxFuel },
-            modifier = Modifier.fillMaxWidth().height(10.dp))
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(10.dp)
+        )
 
         Spacer(modifier = Modifier.height(10.dp))
         Text(text = "Температура ядра: ${state.temperature}°C (макс. ${state.maxTemp}°C)")
         LinearProgressIndicator(
             progress = { state.temperature.toFloat() / state.maxTemp },
-            modifier = Modifier.fillMaxWidth().height(10.dp))
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(10.dp)
+        )
 
         Spacer(modifier = Modifier.height(24.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
