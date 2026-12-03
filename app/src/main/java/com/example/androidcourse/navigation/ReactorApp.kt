@@ -65,6 +65,7 @@ fun ReactorApp(modifier: Modifier = Modifier) {
                     onRetryWeather = vm::loadWeather,
                     onFilterSelect = vm::selectFilter,
                     onSortSelect = vm::selectSort,
+                    onTogglePriority = vm::togglePriority,
                     onDemoModeSelect = vm::selectDemoMode
                 )
             }
@@ -93,6 +94,7 @@ fun ReactorApp(modifier: Modifier = Modifier) {
                             onRepair = vm::repair,
                             onTransferFuelFrom = vm::transferFuelFrom,
                             onReset = vm::reset,
+                            onTogglePriority = vm::togglePriority,
                             onBack = ::goBack
                         )
                     }

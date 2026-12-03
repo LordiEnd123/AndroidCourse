@@ -1,5 +1,6 @@
 package com.example.androidcourse.data.local
 
+import androidx.room3.AutoMigration
 import androidx.room3.Database
 import androidx.room3.RoomDatabase
 
@@ -9,7 +10,8 @@ import androidx.room3.RoomDatabase
         StationStatsEntity::class,
         WeatherCacheEntity::class
     ],
-    version = 1
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)]
 )
 abstract class ReactorDatabase : RoomDatabase() {
     abstract fun reactorDao(): ReactorDao

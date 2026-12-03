@@ -1,5 +1,6 @@
 package com.example.androidcourse.data.local
 
+import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.PrimaryKey
 import com.example.androidcourse.model.Reactor
@@ -15,7 +16,9 @@ data class ReactorEntity(
     val maxTemp: Int = 120,
     val hull: Int = 100,
     val maxHull: Int = 100,
-    val totalEnergy: Int = 0
+    val totalEnergy: Int = 0,
+    @ColumnInfo(defaultValue = "0")
+    val isPriority: Boolean = false
 )
 
 @Entity(tableName = "station_stats")
@@ -42,7 +45,8 @@ fun ReactorEntity.toDomain() = Reactor(
     maxTemp = maxTemp,
     hull = hull,
     maxHull = maxHull,
-    totalEnergy = totalEnergy
+    totalEnergy = totalEnergy,
+    isPriority = isPriority
 )
 
 fun Reactor.toEntity() = ReactorEntity(
@@ -54,7 +58,8 @@ fun Reactor.toEntity() = ReactorEntity(
     maxTemp = maxTemp,
     hull = hull,
     maxHull = maxHull,
-    totalEnergy = totalEnergy
+    totalEnergy = totalEnergy,
+    isPriority = isPriority
 )
 
 fun WeatherCacheEntity.toDomain() = StationWeather(

@@ -71,4 +71,8 @@ class ReactorDetailViewModel @AssistedInject constructor(
     fun transferFuelFrom(donorId: Int) {
         viewModelScope.launch { repository.transferFuel(targetId = route.reactorId, donorId = donorId) }
     }
+
+    fun togglePriority() {
+        viewModelScope.launch { repository.togglePriority(route.reactorId) }
+    }
 }

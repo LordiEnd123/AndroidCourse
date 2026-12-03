@@ -54,13 +54,14 @@ class ReactorRepositoryImpl @Inject constructor(
         db.withWriteTransaction {
             if (stationStatsDao.getStats() != null) return@withWriteTransaction
             val initialReactors = (1..INITIAL_REACTOR_COUNT).map { i ->
+                val priority = (i % 5 == 1)
                 when (i % 6) {
-                    1 -> ReactorEntity(name = "Генератор $i", fuel = 80, temperature = 30, hull = 100, totalEnergy = i * 50)
-                    2 -> ReactorEntity(name = "Генератор $i", fuel = 15, temperature = 45, hull = 90, totalEnergy = i * 50)
-                    3 -> ReactorEntity(name = "Генератор $i", fuel = 60, temperature = 95, hull = 65, totalEnergy = i * 100)
-                    4 -> ReactorEntity(name = "Генератор $i", fuel = 10, temperature = 100, hull = 40, totalEnergy = i * 100)
-                    5 -> ReactorEntity(name = "Генератор $i", fuel = 100, temperature = 25, hull = 100, totalEnergy = 0)
-                    else -> ReactorEntity(name = "Генератор $i", fuel = 0, temperature = 120, hull = 0, totalEnergy = 200)
+                    1 -> ReactorEntity(name = "Генератор $i", fuel = 80, temperature = 30, hull = 100, totalEnergy = i * 50, isPriority = priority)
+                    2 -> ReactorEntity(name = "Генератор $i", fuel = 15, temperature = 45, hull = 90, totalEnergy = i * 50, isPriority = priority)
+                    3 -> ReactorEntity(name = "Генератор $i", fuel = 60, temperature = 95, hull = 65, totalEnergy = i * 100, isPriority = priority)
+                    4 -> ReactorEntity(name = "Генератор $i", fuel = 10, temperature = 100, hull = 40, totalEnergy = i * 100, isPriority = priority)
+                    5 -> ReactorEntity(name = "Генератор $i", fuel = 100, temperature = 25, hull = 100, totalEnergy = 0, isPriority = priority)
+                    else -> ReactorEntity(name = "Генератор $i", fuel = 0, temperature = 120, hull = 0, totalEnergy = 200, isPriority = priority)
                 }
             }
             reactorDao.upsertAll(initialReactors)
@@ -113,7 +114,7 @@ class ReactorRepositoryImpl @Inject constructor(
     }
 
     override suspend fun refuel(id: Int) = updateSingle(id, Reactor::refuel)
-
+    override suspend fun togglePriority(id: Int) = updateSingle(id, Reactor::togglePriority)
     override suspend fun repair(id: Int) = updateSingle(id, Reactor::repair)
 
     override suspend fun reset(id: Int) = updateSingle(id, Reactor::reset)
@@ -165,7 +166,6 @@ class ReactorRepositoryImpl @Inject constructor(
             try {
                 return block()
             } catch (e: IOException) {
-                // Повтор после паузы при сбое сети
             } catch (e: HttpException) {
                 if (e.code() < 500) throw e
             }

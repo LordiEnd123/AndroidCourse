@@ -156,4 +156,8 @@ class ReactorListViewModel @Inject constructor(
     fun removeReactor(id: Int) {
         viewModelScope.launch { repository.removeReactor(id) }
     }
+
+    fun togglePriority(id: Int) {
+        viewModelScope.launch { repository.togglePriority(id) }
+    }
 }

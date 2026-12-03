@@ -42,6 +42,7 @@ import com.example.androidcourse.model.ReactorSort
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.compose.material3.TextButton
 
 @Composable
 fun ReactorListScreen(
@@ -49,6 +50,7 @@ fun ReactorListScreen(
     onItemClick: (Int) -> Unit,
     onAdd: () -> Unit,
     onDelete: (Int) -> Unit,
+    onTogglePriority: (Int) -> Unit,
     onRetryWeather: () -> Unit,
     onFilterSelect: (ReactorFilter) -> Unit,
     onSortSelect: (ReactorSort) -> Unit,
@@ -163,6 +165,13 @@ fun ReactorListScreen(
                             Text(
                                 text = "Корпус: ${reactor.hull}% | Топливо: ${reactor.fuel} | Ядро: ${reactor.temperature}°C",
                                 fontSize = 12.sp
+                            )
+                        }
+                        TextButton(onClick = { onTogglePriority(reactor.id) }) {
+                            Text(
+                                text = if (reactor.isPriority) "★" else "☆",
+                                fontSize = 22.sp,
+                                color = if (reactor.isPriority) Color(0xFFF9A825) else Color(0xFF90A4AE)
                             )
                         }
                         OutlinedButton(onClick = { onDelete(reactor.id) }) {

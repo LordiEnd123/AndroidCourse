@@ -13,6 +13,7 @@ interface ReactorDao {
         SELECT * FROM reactors
         WHERE (
             :filter = 'ALL'
+            OR (:filter = 'PRIORITY' AND isPriority = 1)
             OR (:filter = 'READY' AND hull > 0 AND fuel >= 20 AND temperature <= 105)
             OR (:filter = 'PROBLEMS' AND (hull <= 0 OR temperature >= 85 OR fuel < 20))
             OR (:filter = 'OVERHEATED' AND hull > 0 AND temperature >= 85)

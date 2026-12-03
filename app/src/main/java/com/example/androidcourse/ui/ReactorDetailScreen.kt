@@ -51,6 +51,7 @@ fun ReactorDetailScreen(
     onCoolDown: () -> Unit,
     onRefuel: () -> Unit,
     onRepair: () -> Unit,
+    onTogglePriority: () -> Unit,
     onTransferFuelFrom: (Int) -> Unit,
     onReset: () -> Unit,
     onBack: () -> Unit,
@@ -102,6 +103,11 @@ fun ReactorDetailScreen(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(text = "Выработано: ${state.totalEnergy} МВт·ч", fontSize = 15.sp)
+
+                Spacer(modifier = Modifier.height(6.dp))
+                OutlinedButton(onClick = onTogglePriority) {
+                    Text(if (state.isPriority) "★ Приоритетный генератор" else "☆ Сделать приоритетным")
+                }
             }
         }
 

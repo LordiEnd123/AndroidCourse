@@ -22,6 +22,7 @@ interface ReactorRepository {
     suspend fun coolDown(id: Int)
     suspend fun refuel(id: Int)
     suspend fun repair(id: Int)
+    suspend fun togglePriority(id: Int)
     suspend fun reset(id: Int)
     suspend fun transferFuel(targetId: Int, donorId: Int)
     suspend fun refreshWeather(): StationWeather

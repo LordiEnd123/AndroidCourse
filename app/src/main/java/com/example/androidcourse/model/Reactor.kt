@@ -9,7 +9,8 @@ data class Reactor(
     val maxTemp: Int = 120,
     val hull: Int = 100,
     val maxHull: Int = 100,
-    val totalEnergy: Int = 0
+    val totalEnergy: Int = 0,
+    val isPriority: Boolean = false
 ) {
     val isBroken: Boolean get() = hull <= 0
     val isOverheated: Boolean get() = !isBroken && temperature >= 85
@@ -60,7 +61,9 @@ data class Reactor(
         return copy(fuel = (fuel + amount).coerceAtMost(maxFuel))
     }
 
-    fun reset(): Reactor = Reactor(id = id, name = name)
+    fun togglePriority(): Reactor = copy(isPriority = !isPriority)
+
+    fun reset(): Reactor = Reactor(id = id, name = name, isPriority = isPriority)
 
     companion object {
         const val ENERGY_PER_GENERATION = 50
@@ -84,6 +87,7 @@ data class StationWeather(
 
 enum class ReactorFilter(val label: String) {
     ALL("Все"),
+    PRIORITY("Приоритетные"),
     READY("Готовы"),
     PROBLEMS("Проблемы"),
     OVERHEATED("Перегрев")
