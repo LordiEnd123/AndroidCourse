@@ -9,23 +9,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.androidcourse.navigation.ReactorApp
-import com.example.androidcourse.ui.ReactorViewModel
+import dagger.hilt.android.AndroidEntryPoint
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val app = application as ReactorApplication
         enableEdgeToEdge()
         setContent {
             MaterialTheme {
-                val vm: ReactorViewModel = viewModel(factory = app.reactorViewModelFactory)
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    ReactorApp(
-                        vm = vm,
-                        modifier = Modifier.padding(innerPadding)
-                    )
+                    ReactorApp(modifier = Modifier.padding(innerPadding))
                 }
             }
         }

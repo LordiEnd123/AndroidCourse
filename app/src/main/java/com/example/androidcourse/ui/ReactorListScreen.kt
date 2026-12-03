@@ -2,6 +2,7 @@ package com.example.androidcourse.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,10 +16,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,14 +36,23 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.androidcourse.R
+import com.example.androidcourse.data.DemoWeatherMode
+import com.example.androidcourse.model.ReactorFilter
+import com.example.androidcourse.model.ReactorSort
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun ReactorListScreen(
-    state: ReactorNetworkUiState,
+    state: ReactorListUiState,
     onItemClick: (Int) -> Unit,
     onAdd: () -> Unit,
     onDelete: (Int) -> Unit,
     onRetryWeather: () -> Unit,
+    onFilterSelect: (ReactorFilter) -> Unit,
+    onSortSelect: (ReactorSort) -> Unit,
+    onDemoModeSelect: (DemoWeatherMode) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -51,21 +63,62 @@ fun ReactorListScreen(
         Text(text = "Управление генераторами", fontSize = 24.sp, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            text = "Готовы к работе: ${state.activeCount} из ${state.reactors.size} | Всего энергии: ${state.totalEnergy} МВт·ч",
-            fontSize = 14.sp
+            text = "Готовы: ${state.activeCount} из ${state.totalCount} | Показано: ${state.reactors.size} | Энергия: ${state.totalEnergy} МВт·ч",
+            fontSize = 13.sp
         )
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         WeatherStatusCard(
             weatherState = state.weatherState,
             onRefresh = onRetryWeather
         )
-        Spacer(modifier = Modifier.height(10.dp))
 
+        if (state.isTestMode) {
+            Spacer(modifier = Modifier.height(8.dp))
+            DemoModeBar(
+                selected = state.demoWeatherMode,
+                onSelect = onDemoModeSelect
+            )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(text = "Фильтр (SQL):", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+        ) {
+            ReactorFilter.entries.forEach { filter ->
+                FilterChip(
+                    selected = state.selectedFilter == filter,
+                    onClick = { onFilterSelect(filter) },
+                    label = { Text(filter.label, fontSize = 12.sp) }
+                )
+            }
+        }
+
+        Text(text = "Сортировка (SQL):", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+        ) {
+            ReactorSort.entries.forEach { sort ->
+                FilterChip(
+                    selected = state.selectedSort == sort,
+                    onClick = { onSortSelect(sort) },
+                    label = { Text(sort.label, fontSize = 12.sp) }
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
         Button(onClick = onAdd, modifier = Modifier.fillMaxWidth()) {
             Text("+ Добавить новый генератор")
         }
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         LazyColumn(
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -123,6 +176,40 @@ fun ReactorListScreen(
 }
 
 @Composable
+private fun DemoModeBar(
+    selected: DemoWeatherMode,
+    onSelect: (DemoWeatherMode) -> Unit
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3E0)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(10.dp)) {
+            Text(
+                text = "Тестовый режим сервера (demo):",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFFE65100)
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+            ) {
+                DemoWeatherMode.entries.forEach { mode ->
+                    FilterChip(
+                        selected = selected == mode,
+                        onClick = { onSelect(mode) },
+                        label = { Text(mode.label, fontSize = 11.sp) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun WeatherStatusCard(
     weatherState: WeatherUiState,
     onRefresh: () -> Unit
@@ -139,11 +226,21 @@ private fun WeatherStatusCard(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             when (weatherState) {
-                WeatherUiState.Loading -> {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text("Загрузка погоды на станции...", fontSize = 13.sp)
+                is WeatherUiState.Loading -> {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Обновление погоды на станции...", fontSize = 13.sp)
+                        }
+                        weatherState.cached?.let { w ->
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Кэш: ${w.temperatureC}°C • Охлаждение: -${w.coolingPower}°C (от ${formatTime(w.updatedAtMillis)})",
+                                fontSize = 11.sp,
+                                color = Color(0xFF455A64)
+                            )
+                        }
                     }
                 }
 
@@ -160,6 +257,11 @@ private fun WeatherStatusCard(
                             fontSize = 12.sp,
                             color = Color(0xFF1565C0)
                         )
+                        Text(
+                            text = "Обновлено: ${formatTime(w.updatedAtMillis)}",
+                            fontSize = 11.sp,
+                            color = Color(0xFF546E7A)
+                        )
                     }
                     OutlinedButton(onClick = onRefresh) {
                         Text("Обновить", fontSize = 11.sp)
@@ -167,12 +269,27 @@ private fun WeatherStatusCard(
                 }
 
                 is WeatherUiState.Error -> {
-                    Text(
-                        text = weatherState.message,
-                        fontSize = 12.sp,
-                        color = Color(0xFFB71C1C),
-                        modifier = Modifier.weight(1f)
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = weatherState.message,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFFB71C1C)
+                        )
+                        weatherState.cached?.let { w ->
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "Офлайн-кэш (может быть устаревшим): ${w.temperatureC}°C • Охлаждение: -${w.coolingPower}°C",
+                                fontSize = 11.sp,
+                                color = Color(0xFFE65100)
+                            )
+                            Text(
+                                text = "Последнее обновление: ${formatTime(w.updatedAtMillis)}",
+                                fontSize = 11.sp,
+                                color = Color(0xFF546E7A)
+                            )
+                        }
+                    }
                     if (weatherState.canRetry) {
                         Spacer(modifier = Modifier.width(8.dp))
                         OutlinedButton(onClick = onRefresh) {
@@ -183,4 +300,9 @@ private fun WeatherStatusCard(
             }
         }
     }
+}
+
+private fun formatTime(millis: Long): String {
+    val formatter = SimpleDateFormat("dd.MM HH:mm:ss", Locale.getDefault())
+    return formatter.format(Date(millis))
 }

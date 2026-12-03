@@ -20,6 +20,8 @@ data class Reactor(
     val canCoolDown: Boolean get() = !isBroken && temperature > 20
     val canRefuel: Boolean get() = isSafeForMaintenance && fuel < maxFuel
     val canRepair: Boolean get() = isSafeForMaintenance && hull < maxHull
+    val canReceiveFuel: Boolean get() = !isBroken && fuel < maxFuel
+    val canDonateFuel: Boolean get() = !isBroken && fuel >= FUEL_TRANSFER_AMOUNT
 
     fun generatePower(): Reactor {
         if (!canGenerate) return this
@@ -48,17 +50,29 @@ data class Reactor(
         return copy(hull = (hull + 30).coerceAtMost(maxHull))
     }
 
+    fun donateFuel(amount: Int = FUEL_TRANSFER_AMOUNT): Reactor {
+        if (!canDonateFuel) return this
+        return copy(fuel = (fuel - amount).coerceAtLeast(0))
+    }
+
+    fun receiveFuel(amount: Int = FUEL_TRANSFER_AMOUNT): Reactor {
+        if (!canReceiveFuel) return this
+        return copy(fuel = (fuel + amount).coerceAtMost(maxFuel))
+    }
+
     fun reset(): Reactor = Reactor(id = id, name = name)
 
     companion object {
         const val ENERGY_PER_GENERATION = 50
         const val DEFAULT_COOLING_POWER = 35
+        const val FUEL_TRANSFER_AMOUNT = 20
     }
 }
 
 data class StationWeather(
     val temperatureC: Double,
-    val windSpeedKmh: Double
+    val windSpeedKmh: Double,
+    val updatedAtMillis: Long
 ) {
     val coolingPower: Int
         get() = when {
@@ -66,4 +80,19 @@ data class StationWeather(
             temperatureC >= 25.0 -> 25
             else -> Reactor.DEFAULT_COOLING_POWER
         }
+}
+
+enum class ReactorFilter(val label: String) {
+    ALL("Все"),
+    READY("Готовы"),
+    PROBLEMS("Проблемы"),
+    OVERHEATED("Перегрев")
+}
+
+enum class ReactorSort(val label: String) {
+    ID_ASC("По №"),
+    TEMP_DESC("Горячие"),
+    FUEL_ASC("Мало топлива"),
+    HULL_ASC("Повреждённые"),
+    ENERGY_DESC("Выработка")
 }

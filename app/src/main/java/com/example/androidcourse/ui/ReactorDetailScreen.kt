@@ -1,6 +1,7 @@
 package com.example.androidcourse.ui
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,17 +9,26 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -36,14 +46,18 @@ import com.example.androidcourse.model.Reactor
 fun ReactorDetailScreen(
     state: Reactor,
     coolingPower: Int,
+    fuelDonors: List<Reactor>,
     onGenerate: () -> Unit,
     onCoolDown: () -> Unit,
     onRefuel: () -> Unit,
     onRepair: () -> Unit,
+    onTransferFuelFrom: (Int) -> Unit,
     onReset: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var showDonorDialog by remember { mutableStateOf(false) }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -136,9 +150,54 @@ fun ReactorDetailScreen(
                 Text("Ремонт")
             }
         }
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(
+            onClick = { showDonorDialog = true },
+            enabled = state.canReceiveFuel && fuelDonors.isNotEmpty(),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Перекачать топливо (+${Reactor.FUEL_TRANSFER_AMOUNT} ед. от другого)")
+        }
         Spacer(modifier = Modifier.height(16.dp))
         OutlinedButton(onClick = onReset, modifier = Modifier.fillMaxWidth()) {
             Text(if (state.isBroken) "Перезапустить генератор" else "Сбросить настройки")
         }
+    }
+
+    if (showDonorDialog) {
+        AlertDialog(
+            onDismissRequest = { showDonorDialog = false },
+            title = { Text("Выберите генератор-донор") },
+            text = {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.heightIn(max = 320.dp)
+                ) {
+                    items(fuelDonors, key = { it.id }) { donor ->
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onTransferFuelFrom(donor.id)
+                                    showDonorDialog = false
+                                }
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text(text = donor.name, fontWeight = FontWeight.Bold)
+                                Text(
+                                    text = "Топливо: ${donor.fuel}/${donor.maxFuel} ед. (отдаст ${Reactor.FUEL_TRANSFER_AMOUNT})",
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showDonorDialog = false }) {
+                    Text("Отмена")
+                }
+            }
+        )
     }
 }
