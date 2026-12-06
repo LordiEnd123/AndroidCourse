@@ -124,10 +124,11 @@ class ReactorRepositoryImpl @Inject constructor(
         db.withWriteTransaction {
             val target = reactorDao.byId(targetId)?.toDomain() ?: return@withWriteTransaction
             val donor = reactorDao.byId(donorId)?.toDomain() ?: return@withWriteTransaction
-            if (!target.canReceiveFuel || !donor.canDonateFuel) return@withWriteTransaction
+            val amount = donor.transferAmountTo(target)
+            if (amount <= 0) return@withWriteTransaction
 
-            val updatedDonor = donor.donateFuel()
-            val updatedTarget = target.receiveFuel()
+            val updatedDonor = donor.donateFuel(amount)
+            val updatedTarget = target.receiveFuel(amount)
             reactorDao.upsert(updatedDonor.toEntity())
             reactorDao.upsert(updatedTarget.toEntity())
         }

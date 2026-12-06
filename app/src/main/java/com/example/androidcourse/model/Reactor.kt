@@ -51,14 +51,19 @@ data class Reactor(
         return copy(hull = (hull + 30).coerceAtMost(maxHull))
     }
 
-    fun donateFuel(amount: Int = FUEL_TRANSFER_AMOUNT): Reactor {
-        if (!canDonateFuel) return this
-        return copy(fuel = (fuel - amount).coerceAtLeast(0))
+    fun transferAmountTo(target: Reactor): Int {
+        if (!canDonateFuel || !target.canReceiveFuel) return 0
+        return minOf(FUEL_TRANSFER_AMOUNT, target.maxFuel - target.fuel, fuel)
     }
 
-    fun receiveFuel(amount: Int = FUEL_TRANSFER_AMOUNT): Reactor {
-        if (!canReceiveFuel) return this
-        return copy(fuel = (fuel + amount).coerceAtMost(maxFuel))
+    fun donateFuel(amount: Int): Reactor {
+        if (isBroken || amount <= 0 || fuel < amount) return this
+        return copy(fuel = fuel - amount)
+    }
+
+    fun receiveFuel(amount: Int): Reactor {
+        if (isBroken || amount <= 0 || fuel + amount > maxFuel) return this
+        return copy(fuel = fuel + amount)
     }
 
     fun togglePriority(): Reactor = copy(isPriority = !isPriority)

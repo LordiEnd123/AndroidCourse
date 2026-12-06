@@ -24,6 +24,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,7 +43,6 @@ import com.example.androidcourse.model.ReactorSort
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import androidx.compose.material3.TextButton
 
 @Composable
 fun ReactorListScreen(
@@ -57,126 +57,123 @@ fun ReactorListScreen(
     onDemoModeSelect: (DemoWeatherMode) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(16.dp)
+    LazyColumn(
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(16.dp),
+        modifier = modifier.fillMaxSize()
     ) {
-        Text(text = "Управление генераторами", fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = "Готовы: ${state.activeCount} из ${state.totalCount} | Показано: ${state.reactors.size} | Энергия: ${state.totalEnergy} МВт·ч",
-            fontSize = 13.sp
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-
-        WeatherStatusCard(
-            weatherState = state.weatherState,
-            onRefresh = onRetryWeather
-        )
-
-        if (state.isTestMode) {
-            Spacer(modifier = Modifier.height(8.dp))
-            DemoModeBar(
-                selected = state.demoWeatherMode,
-                onSelect = onDemoModeSelect
-            )
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(text = "Фильтр (SQL):", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-        ) {
-            ReactorFilter.entries.forEach { filter ->
-                FilterChip(
-                    selected = state.selectedFilter == filter,
-                    onClick = { onFilterSelect(filter) },
-                    label = { Text(filter.label, fontSize = 12.sp) }
+        item(key = "header") {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(text = "Управление генераторами", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Готовы: ${state.activeCount} из ${state.totalCount} | Показано: ${state.reactors.size} | Энергия: ${state.totalEnergy} МВт·ч",
+                    fontSize = 13.sp
                 )
-            }
-        }
+                Spacer(modifier = Modifier.height(8.dp))
 
-        Text(text = "Сортировка (SQL):", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-        ) {
-            ReactorSort.entries.forEach { sort ->
-                FilterChip(
-                    selected = state.selectedSort == sort,
-                    onClick = { onSortSelect(sort) },
-                    label = { Text(sort.label, fontSize = 12.sp) }
+                WeatherStatusCard(
+                    weatherState = state.weatherState,
+                    onRefresh = onRetryWeather
                 )
-            }
-        }
 
-        Spacer(modifier = Modifier.height(6.dp))
-        Button(onClick = onAdd, modifier = Modifier.fillMaxWidth()) {
-            Text("+ Добавить новый генератор")
-        }
-        Spacer(modifier = Modifier.height(10.dp))
+                if (state.isTestMode) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    DemoModeBar(
+                        selected = state.demoWeatherMode,
+                        onSelect = onDemoModeSelect
+                    )
+                }
 
-        LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(bottom = 16.dp),
-            modifier = Modifier.weight(1f)
-        ) {
-            items(state.reactors, key = { it.id }) { reactor ->
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = cardBg(reactor)),
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(text = "Фильтр (SQL):", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onItemClick(reactor.id) }
+                        .horizontalScroll(rememberScrollState())
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.generator_img),
-                            contentDescription = reactor.name,
-                            modifier = Modifier
-                                .size(50.dp)
-                                .alpha(if (reactor.isBroken) 0.4f else 1.0f),
-                            colorFilter = if (reactor.isBroken) {
-                                ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
-                            } else {
-                                null
-                            }
+                    ReactorFilter.entries.forEach { filter ->
+                        FilterChip(
+                            selected = state.selectedFilter == filter,
+                            onClick = { onFilterSelect(filter) },
+                            label = { Text(filter.label, fontSize = 12.sp) }
                         )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(text = reactor.name, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                            Text(
-                                text = statusText(reactor),
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = statusColor(reactor)
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Корпус: ${reactor.hull}% | Топливо: ${reactor.fuel} | Ядро: ${reactor.temperature}°C",
-                                fontSize = 12.sp
-                            )
+                    }
+                }
+
+                Text(text = "Сортировка (SQL):", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                ) {
+                    ReactorSort.entries.forEach { sort ->
+                        FilterChip(
+                            selected = state.selectedSort == sort,
+                            onClick = { onSortSelect(sort) },
+                            label = { Text(sort.label, fontSize = 12.sp) }
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+                Button(onClick = onAdd, modifier = Modifier.fillMaxWidth()) {
+                    Text("+ Добавить новый генератор")
+                }
+            }
+        }
+
+        items(state.reactors, key = { it.id }) { reactor ->
+            Card(
+                colors = CardDefaults.cardColors(containerColor = cardBg(reactor)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onItemClick(reactor.id) }
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.generator_img),
+                        contentDescription = reactor.name,
+                        modifier = Modifier
+                            .size(50.dp)
+                            .alpha(if (reactor.isBroken) 0.4f else 1.0f),
+                        colorFilter = if (reactor.isBroken) {
+                            ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
+                        } else {
+                            null
                         }
-                        TextButton(onClick = { onTogglePriority(reactor.id) }) {
-                            Text(
-                                text = if (reactor.isPriority) "★" else "☆",
-                                fontSize = 22.sp,
-                                color = if (reactor.isPriority) Color(0xFFF9A825) else Color(0xFF90A4AE)
-                            )
-                        }
-                        OutlinedButton(onClick = { onDelete(reactor.id) }) {
-                            Text("Удалить", fontSize = 11.sp)
-                        }
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(text = reactor.name, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = statusText(reactor),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = statusColor(reactor)
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Корпус: ${reactor.hull}% | Топливо: ${reactor.fuel} | Ядро: ${reactor.temperature}°C",
+                            fontSize = 12.sp
+                        )
+                    }
+                    TextButton(onClick = { onTogglePriority(reactor.id) }) {
+                        Text(
+                            text = if (reactor.isPriority) "★" else "☆",
+                            fontSize = 22.sp,
+                            color = if (reactor.isPriority) Color(0xFFF9A825) else Color(0xFF90A4AE)
+                        )
+                    }
+                    OutlinedButton(onClick = { onDelete(reactor.id) }) {
+                        Text("Удалить", fontSize = 11.sp)
                     }
                 }
             }
@@ -245,7 +242,7 @@ private fun WeatherStatusCard(
                         weatherState.cached?.let { w ->
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "Кэш: ${w.temperatureC}°C • Охлаждение: -${w.coolingPower}°C (от ${formatTime(w.updatedAtMillis)})",
+                                text = "Кэш: ${w.temperatureC}°C • Ветер: ${w.windSpeedKmh} км/ч • Охлаждение: -${w.coolingPower}°C (от ${formatTime(w.updatedAtMillis)})",
                                 fontSize = 11.sp,
                                 color = Color(0xFF455A64)
                             )
@@ -288,7 +285,7 @@ private fun WeatherStatusCard(
                         weatherState.cached?.let { w ->
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "Офлайн-кэш (может быть устаревшим): ${w.temperatureC}°C • Охлаждение: -${w.coolingPower}°C",
+                                text = "Офлайн-кэш (может быть устаревшим): ${w.temperatureC}°C • Ветер: ${w.windSpeedKmh} км/ч • Охлаждение: -${w.coolingPower}°C",
                                 fontSize = 11.sp,
                                 color = Color(0xFFE65100)
                             )

@@ -27,7 +27,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,7 +57,8 @@ fun ReactorDetailScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var showDonorDialog by remember { mutableStateOf(false) }
+    var showDonorDialog by rememberSaveable { mutableStateOf(false) }
+    val transferCap = minOf(Reactor.FUEL_TRANSFER_AMOUNT, (state.maxFuel - state.fuel).coerceAtLeast(0))
 
     Column(
         modifier = modifier
@@ -103,7 +104,6 @@ fun ReactorDetailScreen(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(text = "Выработано: ${state.totalEnergy} МВт·ч", fontSize = 15.sp)
-
                 Spacer(modifier = Modifier.height(6.dp))
                 OutlinedButton(onClick = onTogglePriority) {
                     Text(if (state.isPriority) "★ Приоритетный генератор" else "☆ Сделать приоритетным")
@@ -162,7 +162,10 @@ fun ReactorDetailScreen(
             enabled = state.canReceiveFuel && fuelDonors.isNotEmpty(),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Перекачать топливо (+${Reactor.FUEL_TRANSFER_AMOUNT} ед. от другого)")
+            Text(
+                if (transferCap > 0) "Перекачать топливо (+$transferCap ед. от другого)"
+                else "Перекачать топливо (бак полон)"
+            )
         }
         Spacer(modifier = Modifier.height(16.dp))
         OutlinedButton(onClick = onReset, modifier = Modifier.fillMaxWidth()) {
@@ -170,7 +173,7 @@ fun ReactorDetailScreen(
         }
     }
 
-    if (showDonorDialog) {
+    if (showDonorDialog && state.canReceiveFuel) {
         AlertDialog(
             onDismissRequest = { showDonorDialog = false },
             title = { Text("Выберите генератор-донор") },
@@ -180,6 +183,7 @@ fun ReactorDetailScreen(
                     modifier = Modifier.heightIn(max = 320.dp)
                 ) {
                     items(fuelDonors, key = { it.id }) { donor ->
+                        val amount = donor.transferAmountTo(state)
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -191,7 +195,7 @@ fun ReactorDetailScreen(
                             Column(modifier = Modifier.padding(12.dp)) {
                                 Text(text = donor.name, fontWeight = FontWeight.Bold)
                                 Text(
-                                    text = "Топливо: ${donor.fuel}/${donor.maxFuel} ед. (отдаст ${Reactor.FUEL_TRANSFER_AMOUNT})",
+                                    text = "Топливо: ${donor.fuel}/${donor.maxFuel} ед. (отдаст $amount ед.)",
                                     fontSize = 12.sp
                                 )
                             }
