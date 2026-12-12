@@ -105,3 +105,9 @@ enum class ReactorSort(val label: String) {
     HULL_ASC("Повреждённые"),
     ENERGY_DESC("Выработка")
 }
+
+data class StationSummary(
+    val totalCount: Int = 0,
+    val activeCount: Int = 0,
+    val totalEnergy: Int = 0
+)

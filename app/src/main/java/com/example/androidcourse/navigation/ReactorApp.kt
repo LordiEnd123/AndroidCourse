@@ -1,18 +1,20 @@
 package com.example.androidcourse.navigation
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Text
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -52,8 +54,32 @@ fun ReactorApp(modifier: Modifier = Modifier) {
         entryProvider = entryProvider {
             entry<ReactorListRoute> {
                 val vm: ReactorListViewModel = hiltViewModel()
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                val lifecycleOwner = LocalLifecycleOwner.current
+                val context = LocalContext.current
+
+                LaunchedEffect(vm, lifecycleOwner) {
+                    lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                        vm.runAutoSyncWhileVisible()
+                    }
+                }
+
+                DisposableEffect(vm, lifecycleOwner, context) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_STOP && context.findActivity()?.isChangingConfigurations != true) {
+                            vm.cancelActiveWeatherRequest()
+                        }
+                    }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose {
+                        lifecycleOwner.lifecycle.removeObserver(observer)
+                    }
+                }
+
                 ReactorListScreen(
-                    state = vm.uiState,
+                    state = state,
+                    searchQuery = vm.searchQuery,
+                    onSearchQueryChange = vm::onSearchQueryChange,
                     onItemClick = { id ->
                         val target = ReactorDetailRoute(id)
                         if (backStack.lastOrNull() != target) {
@@ -62,11 +88,12 @@ fun ReactorApp(modifier: Modifier = Modifier) {
                     },
                     onAdd = vm::addReactor,
                     onDelete = vm::removeReactor,
+                    onTogglePriority = vm::togglePriority,
                     onRetryWeather = vm::loadWeather,
                     onFilterSelect = vm::selectFilter,
                     onSortSelect = vm::selectSort,
-                    onTogglePriority = vm::togglePriority,
-                    onDemoModeSelect = vm::selectDemoMode
+                    onDemoModeSelect = vm::selectDemoMode,
+                    onMessageShown = vm::onMessageShown
                 )
             }
 
@@ -74,45 +101,26 @@ fun ReactorApp(modifier: Modifier = Modifier) {
                 val vm = hiltViewModel<ReactorDetailViewModel, ReactorDetailViewModel.Factory>(
                     creationCallback = { it.create(key) }
                 )
-                val detailState = vm.uiState
-                val reactor = detailState.reactor
-                when {
-                    detailState.isLoading -> {
-                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator()
-                        }
-                    }
-
-                    reactor != null -> {
-                        ReactorDetailScreen(
-                            state = reactor,
-                            coolingPower = detailState.coolingPower,
-                            fuelDonors = detailState.fuelDonors,
-                            onGenerate = vm::generatePower,
-                            onCoolDown = vm::coolDown,
-                            onRefuel = vm::refuel,
-                            onRepair = vm::repair,
-                            onTransferFuelFrom = vm::transferFuelFrom,
-                            onReset = vm::reset,
-                            onTogglePriority = vm::togglePriority,
-                            onBack = ::goBack
-                        )
-                    }
-
-                    else -> {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Text("Генератор не найден")
-                            Button(onClick = ::goBack) { Text("Назад") }
-                        }
-                    }
-                }
+                val detailState by vm.uiState.collectAsStateWithLifecycle()
+                ReactorDetailScreen(
+                    uiState = detailState,
+                    onGenerate = vm::generatePower,
+                    onCoolDown = vm::coolDown,
+                    onRefuel = vm::refuel,
+                    onRepair = vm::repair,
+                    onTogglePriority = vm::togglePriority,
+                    onTransferFuelFrom = vm::transferFuelFrom,
+                    onReset = vm::reset,
+                    onMessageShown = vm::onMessageShown,
+                    onBack = ::goBack
+                )
             }
         }
     )
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

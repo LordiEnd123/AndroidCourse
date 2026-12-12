@@ -5,6 +5,12 @@ import androidx.room3.Query
 import androidx.room3.Upsert
 import kotlinx.coroutines.flow.Flow
 
+data class StationSummaryRow(
+    val totalCount: Int,
+    val activeCount: Int,
+    val totalEnergy: Int
+)
+
 @Dao
 interface ReactorDao {
 
@@ -12,6 +18,12 @@ interface ReactorDao {
         """
         SELECT * FROM reactors
         WHERE (
+            :query = ''
+            OR name LIKE '%' || :query || '%'
+            OR name LIKE '%' || :queryCap || '%'
+            OR name LIKE '%' || :queryLower || '%'
+        )
+        AND (
             :filter = 'ALL'
             OR (:filter = 'PRIORITY' AND isPriority = 1)
             OR (:filter = 'READY' AND hull > 0 AND fuel >= 20 AND temperature <= 105)
@@ -27,7 +39,13 @@ interface ReactorDao {
             id ASC
         """
     )
-    fun observeFiltered(filter: String, sort: String): Flow<List<ReactorEntity>>
+    fun observeFiltered(
+        query: String,
+        queryCap: String,
+        queryLower: String,
+        filter: String,
+        sort: String
+    ): Flow<List<ReactorEntity>>
 
     @Query("SELECT * FROM reactors WHERE id = :id")
     fun observeById(id: Int): Flow<ReactorEntity?>
@@ -41,11 +59,15 @@ interface ReactorDao {
     )
     fun observeFuelDonors(excludeId: Int): Flow<List<ReactorEntity>>
 
-    @Query("SELECT COUNT(*) FROM reactors")
-    fun observeTotalCount(): Flow<Int>
-
-    @Query("SELECT COUNT(*) FROM reactors WHERE hull > 0 AND fuel >= 20 AND temperature <= 105")
-    fun observeActiveCount(): Flow<Int>
+    @Query(
+        """
+        SELECT
+            (SELECT COUNT(*) FROM reactors) AS totalCount,
+            (SELECT COUNT(*) FROM reactors WHERE hull > 0 AND fuel >= 20 AND temperature <= 105) AS activeCount,
+            COALESCE((SELECT totalEnergy FROM station_stats WHERE id = 1), 0) AS totalEnergy
+        """
+    )
+    fun observeSummary(): Flow<StationSummaryRow>
 
     @Query("SELECT * FROM reactors WHERE id = :id")
     suspend fun byId(id: Int): ReactorEntity?
