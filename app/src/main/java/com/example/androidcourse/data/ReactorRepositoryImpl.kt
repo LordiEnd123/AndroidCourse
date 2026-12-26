@@ -1,8 +1,5 @@
 package com.example.androidcourse.data
 
-import android.content.Context
-import android.os.Build
-import android.os.FileObserver
 import android.util.Log
 import androidx.room3.withWriteTransaction
 import com.example.androidcourse.data.local.ReactorDao
@@ -19,77 +16,24 @@ import com.example.androidcourse.model.ReactorFilter
 import com.example.androidcourse.model.ReactorSort
 import com.example.androidcourse.model.StationSummary
 import com.example.androidcourse.model.StationWeather
-import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 import retrofit2.HttpException
-import java.io.File
 import java.io.IOException
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
-@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 @Singleton
 class ReactorRepositoryImpl @Inject constructor(
-    @param:ApplicationContext private val context: Context,
     private val db: ReactorDatabase,
     private val reactorDao: ReactorDao,
     private val stationStatsDao: StationStatsDao,
     private val weatherCacheDao: WeatherCacheDao,
     private val weatherApi: WeatherApi
 ) : ReactorRepository {
-
-    private val fileWatcherScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-
-    private val externalSyncVersion: StateFlow<Long> = callbackFlow {
-        val dbDir = context.getDatabasePath(DB_NAME).parentFile
-        val rawEvents = MutableSharedFlow<Unit>(
-            extraBufferCapacity = 1,
-            onBufferOverflow = BufferOverflow.DROP_OLDEST
-        )
-        val observer = dbDir?.let { dir ->
-            createDbFileObserver(dir) { rawEvents.tryEmit(Unit) }
-        }
-        observer?.startWatching()
-
-        var version = 0L
-        send(version)
-
-        val collectorJob = launch {
-            rawEvents.debounce(DB_EVENT_DEBOUNCE_MS).collect {
-                db.invalidationTracker.refreshAsync()
-                version++
-                send(version)
-            }
-        }
-
-        awaitClose {
-            collectorJob.cancel()
-            observer?.stopWatching()
-        }
-    }.stateIn(
-        scope = fileWatcherScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = 0L
-    )
 
     override fun observeReactors(
         query: String,
@@ -101,31 +45,29 @@ class ReactorRepositoryImpl @Inject constructor(
         val cap = lower.replaceFirstChar {
             if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString()
         }
-        return externalSyncVersion.flatMapLatest {
-            reactorDao.observeFiltered(trimmed, cap, lower, filter.name, sort.name)
-        }
+        return reactorDao.observeFiltered(
+            query = trimmed.escapeLike(),
+            queryCap = cap.escapeLike(),
+            queryLower = lower.escapeLike(),
+            filter = filter.name,
+            sort = sort.name
+        )
             .map { list -> list.map { it.toDomain() } }
             .distinctUntilChanged()
     }
 
     override fun observeReactor(id: Int): Flow<Reactor?> =
-        externalSyncVersion.flatMapLatest {
-            reactorDao.observeById(id)
-        }
+        reactorDao.observeById(id)
             .map { it?.toDomain() }
             .distinctUntilChanged()
 
     override fun observeFuelDonors(targetId: Int): Flow<List<Reactor>> =
-        externalSyncVersion.flatMapLatest {
-            reactorDao.observeFuelDonors(targetId)
-        }
+        reactorDao.observeFuelDonors(targetId)
             .map { list -> list.map { it.toDomain() } }
             .distinctUntilChanged()
 
     override fun observeSummary(): Flow<StationSummary> =
-        externalSyncVersion.flatMapLatest {
-            reactorDao.observeSummary()
-        }
+        reactorDao.observeSummary()
             .map { row ->
                 StationSummary(
                     totalCount = row.totalCount,
@@ -136,9 +78,7 @@ class ReactorRepositoryImpl @Inject constructor(
             .distinctUntilChanged()
 
     override fun observeCachedWeather(): Flow<StationWeather?> =
-        externalSyncVersion.flatMapLatest {
-            weatherCacheDao.observeCache()
-        }
+        weatherCacheDao.observeCache()
             .map { it?.toDomain() }
             .distinctUntilChanged()
 
@@ -292,28 +232,10 @@ class ReactorRepositoryImpl @Inject constructor(
         return changed
     }
 
-
-
-    private fun createDbFileObserver(dir: File, onDbFileModified: () -> Unit): FileObserver {
-        val mask = FileObserver.MODIFY or FileObserver.CLOSE_WRITE or FileObserver.MOVED_TO
-        val isTargetFile: (String?) -> Boolean = { path ->
-            path == DB_NAME || path == "$DB_NAME-wal"
-        }
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            object : FileObserver(dir, mask) {
-                override fun onEvent(event: Int, path: String?) {
-                    if (isTargetFile(path)) onDbFileModified()
-                }
-            }
-        } else {
-            @Suppress("DEPRECATION")
-            object : FileObserver(dir.absolutePath, mask) {
-                override fun onEvent(event: Int, path: String?) {
-                    if (isTargetFile(path)) onDbFileModified()
-                }
-            }
-        }
-    }
+    private fun String.escapeLike(): String =
+        replace("\\", "\\\\")
+            .replace("%", "\\%")
+            .replace("_", "\\_")
 
     private suspend fun <T> retryTemporaryErrors(
         times: Int = 3,
@@ -324,7 +246,8 @@ class ReactorRepositoryImpl @Inject constructor(
         repeat(times - 1) {
             try {
                 return block()
-            } catch (e: IOException) {
+            } catch (_: IOException) {
+                // Повтор после паузы при сбое сети
             } catch (e: HttpException) {
                 if (e.code() < 500) throw e
             }
@@ -336,8 +259,6 @@ class ReactorRepositoryImpl @Inject constructor(
 
     private companion object {
         const val INITIAL_REACTOR_COUNT = 30
-        const val DB_NAME = "reactor.db"
-        const val DB_EVENT_DEBOUNCE_MS = 100L
         const val LOG_TAG = "WeatherSync"
     }
 }

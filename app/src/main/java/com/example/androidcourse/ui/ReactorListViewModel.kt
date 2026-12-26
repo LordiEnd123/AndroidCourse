@@ -1,5 +1,6 @@
 package com.example.androidcourse.ui
 
+import android.os.SystemClock
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,6 +18,7 @@ import com.example.androidcourse.model.StationSummary
 import com.example.androidcourse.model.StationWeather
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -55,7 +57,8 @@ class ReactorListViewModel @Inject constructor(
     private val messageQueue = MutableStateFlow<List<UiMessage>>(emptyList())
 
     private var weatherJob: Job? = null
-    private var nextAutoSyncAtMillis: Long = 0L
+    private var nextAutoSyncAtElapsedMs: Long? = null
+    private var previousErrorStatus: WeatherRefreshStatus.Failed? = null
 
     private val reactorsFlow: Flow<List<Reactor>> = combine(
         snapshotFlow { searchQuery }
@@ -142,10 +145,13 @@ class ReactorListViewModel @Inject constructor(
                     activeJob.join()
                     continue
                 }
-                val remaining = nextAutoSyncAtMillis - System.currentTimeMillis()
-                if (remaining > 0L) {
-                    delay(remaining)
-                    continue
+                val scheduledAt = nextAutoSyncAtElapsedMs
+                if (scheduledAt != null) {
+                    val remaining = scheduledAt - SystemClock.elapsedRealtime()
+                    if (remaining > 0L) {
+                        delay(remaining)
+                        continue
+                    }
                 }
                 val job = launchWeatherRefresh(
                     trigger = "auto",
@@ -156,6 +162,18 @@ class ReactorListViewModel @Inject constructor(
             }
         } finally {
             Log.d(LOG_TAG, "Автообновление остановлено (экран скрыт или приложение свёрнуто)")
+        }
+    }
+
+    fun cancelActiveWeatherRequest() {
+        val job = weatherJob ?: return
+        weatherJob = null
+        if (job.isActive) {
+            Log.d(LOG_TAG, "Отмена активного запроса погоды (приложение свёрнуто)")
+            job.cancel()
+        }
+        if (refreshStatus.value is WeatherRefreshStatus.Loading) {
+            refreshStatus.value = previousErrorStatus ?: WeatherRefreshStatus.Idle
         }
     }
 
@@ -192,51 +210,49 @@ class ReactorListViewModel @Inject constructor(
         if (!forceRestart && weatherJob?.isActive == true) {
             return weatherJob
         }
-        if (forceRestart) {
-            weatherJob?.cancel()
+        val previousJob = if (forceRestart) weatherJob else null
+        var createdJob: Job? = null
+        createdJob = viewModelScope.launch(start = CoroutineStart.LAZY) {
+            try {
+                performWeatherRefresh(trigger = trigger, showSuccessMessage = showSuccessMessage)
+            } finally {
+                if (weatherJob === createdJob) {
+                    weatherJob = null
+                }
+            }
         }
-        val job = viewModelScope.launch {
-            performWeatherRefresh(trigger = trigger, showSuccessMessage = showSuccessMessage)
-        }
-        weatherJob = job
-        return job
+        weatherJob = createdJob
+        previousJob?.cancel()
+        createdJob.start()
+        return createdJob
     }
 
     private suspend fun performWeatherRefresh(trigger: String, showSuccessMessage: Boolean) {
         refreshStatus.value = WeatherRefreshStatus.Loading
         try {
             val fresh = repository.refreshWeather(trigger = trigger)
+            previousErrorStatus = null
             refreshStatus.value = WeatherRefreshStatus.Idle
-            nextAutoSyncAtMillis = System.currentTimeMillis() + AUTO_REFRESH_INTERVAL_MS
+            nextAutoSyncAtElapsedMs = SystemClock.elapsedRealtime() + AUTO_REFRESH_INTERVAL_MS
             if (showSuccessMessage) {
                 emitMessage("Погода обновлена: ${fresh.temperatureC}°C")
             }
         } catch (e: CancellationException) {
-            if (weatherJob == null || weatherJob?.isActive != true) {
-                if (refreshStatus.value is WeatherRefreshStatus.Loading) {
-                    refreshStatus.value = WeatherRefreshStatus.Idle
-                }
-            }
             throw e
-        } catch (e: IOException) {
-            refreshStatus.value = WeatherRefreshStatus.Failed(
-                message = "Нет связи с метеостанцией",
-                canRetry = true
-            )
-            nextAutoSyncAtMillis = System.currentTimeMillis() + AUTO_REFRESH_INTERVAL_MS
+        } catch (_: IOException) {
+            recordRefreshError(message = "Нет связи с метеостанцией", canRetry = true)
         } catch (e: HttpException) {
-            refreshStatus.value = WeatherRefreshStatus.Failed(
-                message = "Ошибка сервера (${e.code()})",
-                canRetry = e.code() >= 500
-            )
-            nextAutoSyncAtMillis = System.currentTimeMillis() + AUTO_REFRESH_INTERVAL_MS
-        } catch (e: SerializationException) {
-            refreshStatus.value = WeatherRefreshStatus.Failed(
-                message = "Некорректный формат данных метеостанции",
-                canRetry = false
-            )
-            nextAutoSyncAtMillis = System.currentTimeMillis() + AUTO_REFRESH_INTERVAL_MS
+            recordRefreshError(message = "Ошибка сервера (${e.code()})", canRetry = e.code() >= 500)
+        } catch (_: SerializationException) {
+            recordRefreshError(message = "Некорректный формат данных метеостанции", canRetry = false)
         }
+    }
+
+    private fun recordRefreshError(message: String, canRetry: Boolean) {
+        val failed = WeatherRefreshStatus.Failed(message = message, canRetry = canRetry)
+        previousErrorStatus = failed
+        refreshStatus.value = failed
+        nextAutoSyncAtElapsedMs = SystemClock.elapsedRealtime() + AUTO_REFRESH_INTERVAL_MS
     }
 
     fun addReactor() {
@@ -290,17 +306,5 @@ class ReactorListViewModel @Inject constructor(
         const val CLOCK_TICK_MS = 15_000L
         const val AUTO_REFRESH_INTERVAL_MS = 60_000L
         const val LOG_TAG = "WeatherSync"
-    }
-
-    fun cancelActiveWeatherRequest() {
-        val job = weatherJob ?: return
-        if (job.isActive) {
-            Log.d(LOG_TAG, "Отмена активного запроса погоды (приложение свёрнуто)")
-            job.cancel()
-        }
-        weatherJob = null
-        if (refreshStatus.value is WeatherRefreshStatus.Loading) {
-            refreshStatus.value = WeatherRefreshStatus.Idle
-        }
     }
 }

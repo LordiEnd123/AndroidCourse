@@ -65,6 +65,14 @@ fun ReactorDetailScreen(
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     var showDonorDialog by rememberSaveable { mutableStateOf(false) }
+    val currentReactor = (uiState.content as? ReactorDetailContent.Found)?.reactor
+    val canShowDonorDialog = currentReactor?.canReceiveFuel == true && uiState.fuelDonors.isNotEmpty()
+
+    LaunchedEffect(canShowDonorDialog) {
+        if (!canShowDonorDialog) {
+            showDonorDialog = false
+        }
+    }
 
     LaunchedEffect(uiState.message?.id) {
         val msg = uiState.message ?: return@LaunchedEffect
@@ -236,7 +244,7 @@ fun ReactorDetailScreen(
                         Text(if (state.isBroken) "Перезапустить генератор" else "Сбросить настройки")
                     }
 
-                    if (showDonorDialog && state.canReceiveFuel) {
+                    if (showDonorDialog && canShowDonorDialog) {
                         AlertDialog(
                             onDismissRequest = { showDonorDialog = false },
                             title = { Text("Выберите генератор-донор") },

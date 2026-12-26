@@ -76,13 +76,16 @@ fun formatRelativeTime(updatedAtMillis: Long, nowMillis: Long): String {
 
     val updatedCal = Calendar.getInstance().apply { timeInMillis = updatedAtMillis }
     val nowCal = Calendar.getInstance().apply { timeInMillis = nowMillis }
+    val yesterdayCal = (nowCal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -1) }
 
-    val sameYear = updatedCal.get(Calendar.YEAR) == nowCal.get(Calendar.YEAR)
-    val dayDiff = nowCal.get(Calendar.DAY_OF_YEAR) - updatedCal.get(Calendar.DAY_OF_YEAR)
+    val isSameDay = updatedCal.get(Calendar.YEAR) == nowCal.get(Calendar.YEAR) &&
+            updatedCal.get(Calendar.DAY_OF_YEAR) == nowCal.get(Calendar.DAY_OF_YEAR)
+    val isYesterday = updatedCal.get(Calendar.YEAR) == yesterdayCal.get(Calendar.YEAR) &&
+            updatedCal.get(Calendar.DAY_OF_YEAR) == yesterdayCal.get(Calendar.DAY_OF_YEAR)
 
     return when {
-        sameYear && dayDiff == 0 -> "${diffMinutes / 60L} ч назад"
-        sameYear && dayDiff == 1 -> "вчера"
+        isSameDay -> "${diffMinutes / 60L} ч назад"
+        isYesterday -> "вчера"
         else -> SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date(updatedAtMillis))
     }
 }

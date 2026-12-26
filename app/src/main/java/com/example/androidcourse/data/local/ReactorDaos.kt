@@ -19,9 +19,9 @@ interface ReactorDao {
         SELECT * FROM reactors
         WHERE (
             :query = ''
-            OR name LIKE '%' || :query || '%'
-            OR name LIKE '%' || :queryCap || '%'
-            OR name LIKE '%' || :queryLower || '%'
+            OR name LIKE '%' || :query || '%' ESCAPE '\'
+            OR name LIKE '%' || :queryCap || '%' ESCAPE '\'
+            OR name LIKE '%' || :queryLower || '%' ESCAPE '\'
         )
         AND (
             :filter = 'ALL'
